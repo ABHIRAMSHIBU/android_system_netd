@@ -23,6 +23,7 @@
  */
 
 #include <ctype.h>
+#include <algorithm>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -45,6 +46,7 @@
 
 #include "android-base/stringprintf.h"
 #include "android-base/strings.h"
+#include "android-base/properties.h"
 #define LOG_TAG "BandwidthController"
 #include <cutils/properties.h>
 #include <log/log.h>
@@ -255,6 +257,15 @@ std::vector<std::string> getBasicAccountingCommands() {
             ("-A bw_mangle_POSTROUTING -m bpf --object-pinned " XT_BPF_EGRESS_PROG_PATH),
             COMMIT_AND_CLOSE};
     // clang-format on
+    if (!android::base::GetBoolProperty("ro.kernel.ebpf.supported", true)) {
+        ipt_basic_accounting_commands.erase(
+                std::remove_if(ipt_basic_accounting_commands.begin(),
+                               ipt_basic_accounting_commands.end(),
+                               [](const std::string& rule) {
+                                   return rule.find(" -m bpf ") != std::string::npos;
+                               }),
+                ipt_basic_accounting_commands.end());
+    }
     return ipt_basic_accounting_commands;
 }
 
