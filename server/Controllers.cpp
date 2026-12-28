@@ -20,6 +20,7 @@
 #include <string>
 
 #include <android-base/stringprintf.h>
+#include <android-base/properties.h>
 #include <android-base/strings.h>
 #include <netdutils/Stopwatch.h>
 
@@ -282,7 +283,9 @@ void Controllers::init() {
     clatdCtrl.init();
     gLog.info("Initializing ClatdController: %" PRId64 "us", s.getTimeAndResetUs());
 
-    netdutils::Status tcStatus = trafficCtrl.start();
+    const bool useBpf = android::base::GetBoolProperty("ro.kernel.ebpf.supported", true);
+    if (!useBpf) ALOGW("Legacy kernel: skipping BPF traffic controller");
+    netdutils::Status tcStatus = useBpf ? trafficCtrl.start() : netdutils::status::ok;
     if (!isOk(tcStatus)) {
         gLog.error("Failed to start trafficcontroller: (%s)", toString(tcStatus).c_str());
         gLog.error("CRITICAL: sleeping 60 seconds, netd exiting with failure, crash loop likely!");

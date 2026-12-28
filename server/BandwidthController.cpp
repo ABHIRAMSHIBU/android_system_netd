@@ -57,6 +57,8 @@
 #include "NetdConstants.h"
 #include "TrafficController.h"
 #include "bpf/BpfUtils.h"
+#include <android-base/properties.h>
+#include <algorithm>
 
 /* Alphabetical */
 #define ALERT_IPT_TEMPLATE "%s %s -m quota2 ! --quota %" PRId64" --name %s\n"
@@ -261,6 +263,12 @@ std::vector<std::string> getBasicAccountingCommands() {
             ("-A bw_mangle_POSTROUTING -m bpf --object-pinned " XT_BPF_EGRESS_PROG_PATH),
             COMMIT_AND_CLOSE};
     // clang-format on
+    if (!android::base::GetBoolProperty("ro.kernel.ebpf.supported", true)) {
+        auto& rules = ipt_basic_accounting_commands;
+        rules.erase(std::remove_if(rules.begin(), rules.end(), [](const std::string& rule) {
+            return rule.find(" -m bpf ") != std::string::npos;
+        }), rules.end());
+    }
     return ipt_basic_accounting_commands;
 }
 
