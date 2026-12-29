@@ -32,6 +32,7 @@
 
 #include "log/log.h"
 
+#include <android-base/properties.h>
 #include <binder/IPCThreadState.h>
 #include <binder/IServiceManager.h>
 #include <netdutils/Stopwatch.h>
@@ -126,17 +127,20 @@ int main() {
         gLog.info("setCloseOnExec(%s)", sock);
     }
 
-    std::string cg2_path;
-    if (!CgroupGetControllerPath(CGROUPV2_CONTROLLER_NAME, &cg2_path)) {
-        ALOGE("Failed to find cgroup v2 root %s", strerror(errno));
-        exit(1);
+    if (android::base::GetBoolProperty("ro.kernel.ebpf.supported", true)) {
+        std::string cg2_path;
+        if (!CgroupGetControllerPath(CGROUPV2_CONTROLLER_NAME, &cg2_path)) {
+            ALOGE("Failed to find cgroup v2 root %s", strerror(errno));
+            exit(1);
+        }
+        if (libnetd_updatable_init(cg2_path.c_str())) {
+            ALOGE("libnetd_updatable_init failed");
+            exit(1);
+        }
+        gLog.info("libnetd_updatable_init success");
+    } else {
+        gLog.info("Skipping BPF traffic accounting on legacy kernel");
     }
-
-    if (libnetd_updatable_init(cg2_path.c_str())) {
-        ALOGE("libnetd_updatable_init failed");
-        exit(1);
-    }
-    gLog.info("libnetd_updatable_init success");
 
     NetlinkManager *nm = NetlinkManager::Instance();
     if (nm == nullptr) {
